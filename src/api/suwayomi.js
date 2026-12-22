@@ -8,6 +8,9 @@ const QUERY = `
         id
         title
         author
+        artist
+        description
+        status
         genre
         unreadCount
         thumbnailUrl
