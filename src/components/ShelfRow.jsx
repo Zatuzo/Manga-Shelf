@@ -54,8 +54,15 @@ export default function ShelfRow({ mangas, ratings, onOpen }) {
                   <button
                     type="button"
                     className="cover-frame shelf-item__cover"
+                    title={manga.title}
                     aria-label={`Open details for ${manga.title}`}
                     onClick={() => onOpen?.(manga)}
+                    onFocus={(event) => {
+                      event.currentTarget.scrollIntoView?.({
+                        block: 'nearest',
+                        inline: 'nearest',
+                      })
+                    }}
                   >
                     <Cover key={`${manga.id}:${manga.thumbnailUrl}`} manga={manga} />
                   </button>

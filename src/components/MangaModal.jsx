@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fetchAniListRecommendations } from '../api/anilist.js'
 import { SUWAYOMI_BASE_URL } from '../api/suwayomi.js'
 import { genresOf, normalizeUnread } from '../utils/stats.js'
 import Cover from './Cover.jsx'
@@ -59,6 +60,10 @@ function sharedGenreCount(baseGenres, otherGenres) {
   return shared
 }
 
+function titleKey(title) {
+  return typeof title === 'string' ? title.trim().toLowerCase().replace(/\s+/g, ' ') : ''
+}
+
 export default function MangaModal({
   manga,
   mangas,
@@ -69,10 +74,27 @@ export default function MangaModal({
   onClose,
 }) {
   const dialogRef = useRef(null)
+  const scrollRef = useRef(null)
   const titleRef = useRef(null)
   const mouseDownTargetRef = useRef(null)
   const [persistFailed, setPersistFailed] = useState(false)
+  const [anilistState, setAnilistState] = useState({
+    mangaId: manga.id,
+    status: 'idle',
+    items: [],
+  })
   const genres = useMemo(() => genresOf(manga), [manga])
+  const libraryByTitle = useMemo(() => {
+    const map = new Map()
+    for (const item of mangas) {
+      const key = titleKey(item?.title)
+      if (key && !map.has(key)) map.set(key, item)
+    }
+    return map
+  }, [mangas])
+  const anilistIsCurrent = String(anilistState.mangaId) === String(manga.id)
+  const anilistStatus = anilistIsCurrent ? anilistState.status : 'idle'
+  const anilistItems = anilistIsCurrent ? anilistState.items : []
 
   const similar = useMemo(() => {
     const baseGenres = new Set(genres.map((genre) => genre.toLowerCase()))
@@ -151,8 +173,8 @@ export default function MangaModal({
   }, [persistFailed])
 
   useEffect(() => {
-    if (typeof dialogRef.current?.scrollTo === 'function') {
-      dialogRef.current.scrollTo({ top: 0 })
+    if (typeof scrollRef.current?.scrollTo === 'function') {
+      scrollRef.current.scrollTo({ top: 0 })
     }
     titleRef.current?.focus({ preventScroll: true })
   }, [manga.id])
@@ -162,14 +184,30 @@ export default function MangaModal({
     setPersistFailed(saved === false)
   }
 
-  const author = manga.author || manga.artist || 'Unknown author'
-  const artist = manga.artist || manga.author || 'Unknown artist'
+  async function loadAnilistRecs() {
+    const mangaId = manga.id
+    setAnilistState({ mangaId, status: 'loading', items: [] })
+    const items = await fetchAniListRecommendations(manga.title)
+    setAnilistState((previous) => {
+      if (String(previous.mangaId) !== String(mangaId)) return previous
+      if (items === null) return { mangaId, status: 'error', items: [] }
+      return { mangaId, status: 'done', items }
+    })
+  }
+
+  const rawAuthor = typeof manga.author === 'string' ? manga.author.trim() : ''
+  const rawArtist = typeof manga.artist === 'string' ? manga.artist.trim() : ''
+  const publicationLabel = formatStatus(manga.status)
+  const hasPublication =
+    typeof manga.status === 'string' &&
+    manga.status.trim() !== '' &&
+    publicationLabel !== 'Unknown'
   const unreadCount = normalizeUnread(manga.unreadCount)
   const categories = categoriesOf(manga)
   const description =
     typeof manga.description === 'string' ? manga.description.trim() : ''
   const suwayomiUrl = `${SUWAYOMI_BASE_URL}/manga/${manga.id}`
-  const malUrl = `https://myanimelist.net/manga.php?q=${encodeURIComponent(manga.title)}`
+  const malUrl = `https://myanimelist.net/manga.php?q=${encodeURIComponent(manga.title ?? '')}`
 
   return (
     <div
@@ -186,7 +224,7 @@ export default function MangaModal({
       }}
     >
       <div
-        className="manga-modal"
+        className="manga-modal-shell"
         role="dialog"
         aria-modal="true"
         aria-labelledby="manga-modal-title"
@@ -202,41 +240,60 @@ export default function MangaModal({
           ×
         </button>
 
-        <div className="manga-modal__top">
-          <div className="cover-frame manga-modal__cover">
-            <Cover key={`${manga.id}:${manga.thumbnailUrl}`} manga={manga} />
-          </div>
-
-          <div className="manga-modal__info">
-            <h2
-              className="manga-modal__title"
-              id="manga-modal-title"
-              ref={titleRef}
-              tabIndex={-1}
-            >
-              {manga.title}
-            </h2>
-            <p className="manga-modal__byline">
-              <span title={author}>Author: {author}</span>
-              <span title={artist}>Artist: {artist}</span>
-            </p>
-
-            <div className="manga-modal__meta">
-              <span className="manga-modal__status">
-                Publication: {formatStatus(manga.status)}
-              </span>
-              <span
-                className="unread-pill"
-                title={`${formatCount(unreadCount)} unread chapters`}
-              >
-                {formatCount(unreadCount)} unread
-              </span>
-              {categories.map((name) => (
-                <span className="manga-modal__category" key={name}>
-                  {categoryLabel(name)}
-                </span>
-              ))}
+        <div className="manga-modal" ref={scrollRef}>
+          <div className="manga-modal__top">
+            <div className="cover-frame manga-modal__cover">
+              <Cover key={`${manga.id}:${manga.thumbnailUrl}`} manga={manga} />
             </div>
+
+            <div className="manga-modal__info">
+              <h2
+                className="manga-modal__title"
+                id="manga-modal-title"
+                ref={titleRef}
+                tabIndex={-1}
+              >
+                {manga.title}
+              </h2>
+              <p className="manga-modal__byline">
+                {!rawAuthor && !rawArtist ? (
+                  <span className="manga-modal__creator-unknown">Unknown creator</span>
+                ) : rawAuthor && rawArtist && rawAuthor === rawArtist ? (
+                  <span title={rawAuthor}>Author &amp; Artist: {rawAuthor}</span>
+                ) : (
+                  <>
+                    <span title={rawAuthor || undefined}>
+                      Author: {rawAuthor || 'Unknown author'}
+                    </span>
+                    <span title={rawArtist || undefined}>
+                      Artist: {rawArtist || 'Unknown artist'}
+                    </span>
+                  </>
+                )}
+              </p>
+
+              <div className="manga-modal__meta">
+                {hasPublication && (
+                  <span className="manga-modal__status">
+                    Publication: {publicationLabel}
+                  </span>
+                )}
+                {unreadCount > 0 ? (
+                  <span
+                    className="unread-pill"
+                    title={`${formatCount(unreadCount)} unread chapters`}
+                  >
+                    {formatCount(unreadCount)} unread
+                  </span>
+                ) : (
+                  <span className="manga-modal__caught-up">Caught up</span>
+                )}
+                {categories.map((name) => (
+                  <span className="manga-modal__category" key={name}>
+                    Shelf: {categoryLabel(name)}
+                  </span>
+                ))}
+              </div>
 
             {genres.length > 0 && (
               <div className="genre-chips" aria-label="Genres">
@@ -319,6 +376,7 @@ export default function MangaModal({
                   key={item.id}
                   type="button"
                   className="similar-card"
+                  title={item.title}
                   aria-label={`Open details for ${item.title}`}
                   onClick={() => onSelect(item.id)}
                   onFocus={(event) => {
@@ -342,6 +400,112 @@ export default function MangaModal({
             </div>
           </section>
         )}
+
+        <section
+          className="manga-modal__similar manga-modal__anilist"
+          aria-label="External recommendations from AniList"
+        >
+          <div className="anilist-head">
+            <h3 className="manga-modal__label">
+              External Recommendations (AniList)
+            </h3>
+            {anilistStatus !== 'done' && (
+              <button
+                type="button"
+                className="anilist-load"
+                onClick={loadAnilistRecs}
+                disabled={anilistStatus === 'loading'}
+              >
+                {anilistStatus === 'loading'
+                  ? 'Loading AniList…'
+                  : anilistStatus === 'error'
+                    ? 'Retry AniList recs'
+                    : 'Load AniList recs'}
+              </button>
+            )}
+          </div>
+
+          {anilistStatus === 'error' && (
+            <p className="manga-modal__notice" role="status">
+              Couldn’t load AniList recommendations. Try again in a moment.
+            </p>
+          )}
+
+          {anilistStatus === 'done' && anilistItems.length === 0 && (
+            <p className="manga-modal__notice">
+              No AniList recommendations found for this series.
+            </p>
+          )}
+
+          {anilistStatus === 'done' && anilistItems.length > 0 && (
+            <div className="similar-row">
+              {anilistItems.map((item) => {
+                const shelfMatch =
+                  libraryByTitle.get(titleKey(item.title)) ??
+                  libraryByTitle.get(titleKey(item.altTitle))
+                const score =
+                  item.averageScore != null ? `${item.averageScore}%` : 'Unscored'
+                const card = (
+                  <>
+                    <div className="cover-frame similar-card__cover">
+                      <Cover
+                        key={`anilist:${item.id}:${item.coverUrl}`}
+                        manga={{ title: item.title, thumbnailUrl: item.coverUrl }}
+                      />
+                    </div>
+                    <span className="similar-card__title" title={item.title}>
+                      {item.title}
+                    </span>
+                    <span
+                      className="similar-card__meta"
+                      title={
+                        item.averageScore != null
+                          ? `AniList average score: ${item.averageScore}%`
+                          : 'No AniList score'
+                      }
+                    >
+                      ★ {score}
+                    </span>
+                    {shelfMatch && (
+                      <span className="anilist-badge">On your shelf</span>
+                    )}
+                  </>
+                )
+
+                return shelfMatch ? (
+                  <button
+                    key={`anilist:${item.id ?? item.title}`}
+                    type="button"
+                    className="similar-card anilist-card"
+                    aria-label={`Open details for ${shelfMatch.title}`}
+                    onClick={() => onSelect(shelfMatch.id)}
+                    onFocus={(event) => {
+                      event.currentTarget.scrollIntoView?.({
+                        block: 'nearest',
+                        inline: 'nearest',
+                      })
+                    }}
+                  >
+                    {card}
+                  </button>
+                ) : (
+                  <a
+                    key={`anilist:${item.id ?? item.title}`}
+                    className="similar-card anilist-card"
+                    href={item.siteUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open ${item.title} on AniList (new tab)`}
+                    title={`Open ${item.title} on AniList`}
+                  >
+                    {card}
+                  </a>
+                )
+              })}
+            </div>
+          )}
+        </section>
+        </div>
       </div>
     </div>
   )

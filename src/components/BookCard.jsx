@@ -8,7 +8,7 @@ function categoryLabel(name) {
 
 export default function BookCard({ manga, rating, onOpen }) {
   const categories = manga.categories?.nodes?.map((c) => c.name).filter(Boolean) ?? []
-  const author = manga.author || manga.artist || 'Unknown author'
+  const author = manga.author || manga.artist || '—'
   const status = categories.length > 0 ? categories.map(categoryLabel).join(' · ') : 'Active'
   const unreadCount = normalizeUnread(manga.unreadCount)
 

@@ -3,7 +3,7 @@
   --surface: #14171f;
   --surface-2: #1b1f29;
   --ledge: #1b1f29;
-  --border: #262b38;
+  --border: #24262d;
   --text: #e6e8ee;
   --text-dim: #9aa1b1;
   --accent: #7aa2ff;
@@ -339,8 +339,10 @@ img {
 
 .shelf-scroller {
   overflow-x: auto;
-  padding: 18px 4px 0;
-  scroll-snap-type: x proximity;
+  padding: 32px 12px 0;
+  scroll-padding-left: 76px;
+  scroll-padding-right: 76px;
+  scroll-snap-type: x mandatory;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
@@ -368,10 +370,22 @@ img {
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 8px;
+  box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.65);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.cover-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
   box-shadow:
-    0 10px 18px -8px rgba(0, 0, 0, 0.8),
-    0 2px 4px rgba(0, 0, 0, 0.5);
-  transition: box-shadow 0.15s ease;
+    inset 3px 0 6px rgba(255, 255, 255, 0.06),
+    inset -1px 0 0 rgba(0, 0, 0, 0.4);
+  pointer-events: none;
 }
 
 .cover-frame img,
@@ -389,22 +403,26 @@ img {
   border: none;
   background: none;
   border-radius: 8px 8px 0 0;
+  scroll-margin-inline: 76px;
 }
 
-.shelf-item__cover:hover {
+.shelf-item__cover:hover,
+.shelf-item__cover:focus-visible,
+.book-card__cover:hover,
+.book-card__cover:focus-visible {
+  transform: translateY(-6px) scale(1.02);
   box-shadow:
-    0 18px 28px -10px rgba(0, 0, 0, 0.85),
-    0 4px 8px rgba(0, 0, 0, 0.5);
+    0 18px 28px -8px rgba(0, 0, 0, 0.85),
+    0 4px 8px rgba(0, 0, 0, 0.45);
 }
 
 .shelf__ledge {
-  height: 12px;
-  border-radius: 0 0 2px 2px;
-  background: linear-gradient(180deg, #2c313d 0%, #1b1f29 42%, #10131a 100%);
+  height: 15px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #242936 0%, #14171f 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
-    0 10px 16px -6px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 24px -6px rgba(0, 0, 0, 0.75);
 }
 
 .shelf-captions {
@@ -470,7 +488,7 @@ img {
 
 .shelf-nav {
   position: absolute;
-  top: 135px;
+  top: 149px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -627,12 +645,12 @@ img {
   display: flex;
   gap: 20px;
   align-items: center;
+  width: 100%;
   margin-top: 20px;
   padding: 16px;
   background: var(--surface-2);
   border: 1px solid var(--accent);
   border-radius: 12px;
-  max-width: 480px;
 }
 
 .pick-card img,
@@ -807,12 +825,6 @@ img {
   text-align: left;
 }
 
-.book-card__cover:hover {
-  box-shadow:
-    0 18px 28px -10px rgba(0, 0, 0, 0.85),
-    0 4px 8px rgba(0, 0, 0, 0.5);
-}
-
 .book-card__title {
   margin: 10px 0 2px;
   padding: 0 2px;
@@ -907,9 +919,14 @@ img {
   backdrop-filter: blur(4px);
 }
 
-.manga-modal {
+.manga-modal-shell {
   position: relative;
   width: min(920px, 100%);
+  max-height: calc(100vh - 48px);
+}
+
+.manga-modal {
+  width: 100%;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   padding: 28px;
@@ -964,7 +981,7 @@ img {
   overflow-wrap: anywhere;
 }
 
-.manga-modal:focus,
+.manga-modal-shell:focus,
 .manga-modal__title:focus {
   outline: none;
 }
@@ -987,7 +1004,8 @@ img {
 }
 
 .manga-modal__status,
-.manga-modal__category {
+.manga-modal__category,
+.manga-modal__caught-up {
   padding: 3px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -995,6 +1013,10 @@ img {
   color: var(--text-dim);
   font-size: 13px;
   white-space: nowrap;
+}
+
+.manga-modal__creator-unknown {
+  color: var(--text-dim);
 }
 
 .genre-chips {
@@ -1035,6 +1057,8 @@ img {
 }
 
 .manga-modal__rating {
+  width: fit-content;
+  max-width: 100%;
   margin-top: 18px;
 }
 
@@ -1184,6 +1208,57 @@ img {
   color: var(--text-dim);
   font-size: 13px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- AniList recommendations ---------- */
+
+.anilist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.anilist-head .manga-modal__label {
+  margin-bottom: 0;
+}
+
+.anilist-load {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.anilist-load:hover:not(:disabled) {
+  border-color: var(--text-dim);
+}
+
+.anilist-load:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.anilist-card {
+  color: inherit;
+  text-decoration: none;
+}
+
+.anilist-badge {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* ---------- Ratings backup ---------- */
@@ -1233,10 +1308,32 @@ img {
 .book-card__cover:focus-visible,
 .shelf-item__cover:focus-visible,
 .shelf-nav:focus-visible,
+.manga-modal__close:focus-visible,
+.rating-btn:focus-visible,
+.rating-clear:focus-visible,
+.modal-action:focus-visible,
+.similar-card:focus-visible,
+.book-card__title-btn:focus-visible,
+.shelf-item__title:focus-visible,
+.pick-card__cover:focus-visible,
+.pick-card__title-btn:focus-visible,
 .backlog-list__link:focus-visible,
 .header__search:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-frame {
+    transition: none;
+  }
+
+  .shelf-item__cover:hover,
+  .shelf-item__cover:focus-visible,
+  .book-card__cover:hover,
+  .book-card__cover:focus-visible {
+    transform: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -1304,6 +1401,10 @@ img {
   .modal-overlay {
     align-items: flex-start;
     padding: 12px;
+  }
+
+  .manga-modal-shell {
+    max-height: calc(100vh - 24px);
   }
 
   .manga-modal {
